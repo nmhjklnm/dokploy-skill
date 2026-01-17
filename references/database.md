@@ -1,60 +1,60 @@
-# Dokploy 데이터베이스 관리 가이드
+# Dokploy 数据库管理指南
 
-## 목차
+## 目录
 
-1. [센터 프로젝트 데이터베이스 설정](#센터-프로젝트-데이터베이스-설정)
-2. [지원 데이터베이스](#지원-데이터베이스)
-3. [데이터베이스 생성](#데이터베이스-생성)
-4. [연결 정보 확인](#연결-정보-확인)
-5. [백업 및 복원](#백업-및-복원)
-6. [모니터링](#모니터링)
-7. [문제 해결](#문제-해결)
+1. [示例项目：数据库配置](#示例项目数据库配置)
+2. [支持的数据库](#支持的数据库)
+3. [创建数据库](#创建数据库)
+4. [查看连接信息](#查看连接信息)
+5. [备份与恢复](#备份与恢复)
+6. [监控](#监控)
+7. [故障排查](#故障排查)
 
 ---
 
-## 센터 프로젝트 데이터베이스 설정
+## 示例项目：数据库配置
 
-> **참고**: 센터 프로젝트의 데이터베이스 설정은 `.claude/skills/center-skill/scripts/config.sh`에 정의되어 있습니다.
+> **说明**：示例项目的数据库配置定义在 `.claude/skills/center-skill/scripts/config.sh`。
 
-### PostgreSQL 접속 정보
+### PostgreSQL 连接信息
 
-| 항목 | 값 |
+| 项目 | 值 |
 |------|-----|
-| **호스트** | `209.97.169.136` |
-| **포트** | `5433` |
-| **사용자** | `center` |
-| **데이터베이스** | `center` |
+| **主机** | `<server_ip>` |
+| **端口** | `<db_port>` |
+| **用户** | `<db_user>` |
+| **数据库** | `<db_name>` |
 
-### 데이터베이스 쿼리 실행
+### 执行数据库查询
 
-센터 프로젝트에서는 `db-query.sh` 스크립트를 통해 데이터베이스 쿼리를 실행합니다:
+示例项目通过 `db-query.sh` 脚本执行数据库查询：
 
 ```bash
-# 테이블 목록 조회
+# 查看表列表
 ./.claude/skills/center-skill/scripts/db-query.sh "\dt"
 
-# 테이블 스키마 확인
+# 查看表结构
 ./.claude/skills/center-skill/scripts/db-query.sh "\d users"
 
-# SELECT 쿼리 실행
+# 执行 SELECT 查询
 ./.claude/skills/center-skill/scripts/db-query.sh "SELECT * FROM users LIMIT 10"
 
-# 데이터 조작
+# 数据写入/更新/删除
 ./.claude/skills/center-skill/scripts/db-query.sh "INSERT INTO ..."
 ./.claude/skills/center-skill/scripts/db-query.sh "UPDATE ... SET ..."
 ./.claude/skills/center-skill/scripts/db-query.sh "DELETE FROM ..."
 ```
 
-### 연결 문자열
+### 连接字符串
 
 ```bash
-# config.sh에 정의된 연결 URL
-DB_URL="postgresql://center:***@209.97.169.136:5433/center"
+# config.sh 中定义的连接 URL
+DB_URL="postgresql://<db_user>:***@<server_ip>:<db_port>/<db_name>"
 ```
 
-### PHP에서 PDO 연결
+### PHP 使用 PDO 连接
 
-센터 프로젝트의 Dockerfile에서 PostgreSQL PDO 드라이버를 설치합니다:
+示例项目的 Dockerfile 中安装 PostgreSQL PDO 驱动：
 
 ```dockerfile
 RUN docker-php-ext-install pdo pdo_pgsql
@@ -62,30 +62,30 @@ RUN docker-php-ext-install pdo pdo_pgsql
 
 ---
 
-## 지원 데이터베이스
+## 支持的数据库
 
-| 데이터베이스 | 설명 |
+| 数据库 | 说明 |
 |-------------|------|
-| **PostgreSQL** | 관계형 DB, 대부분의 앱에 권장 |
-| **MySQL** | 관계형 DB, WordPress 등에 사용 |
-| **MariaDB** | MySQL 호환, 오픈소스 |
-| **MongoDB** | NoSQL 문서 DB |
-| **Redis** | 인메모리 캐시/세션 저장소 |
+| **PostgreSQL** | 关系型数据库，大多数应用推荐 |
+| **MySQL** | 关系型数据库，常用于 WordPress 等 |
+| **MariaDB** | MySQL 兼容，开源 |
+| **MongoDB** | NoSQL 文档数据库 |
+| **Redis** | 内存缓存/会话存储 |
 
 ---
 
-## 데이터베이스 생성
+## 创建数据库
 
-### UI를 통한 생성
+### 通过 UI 创建
 
-1. **Dokploy 대시보드** 접속
-2. **프로젝트** 선택
-3. **Create Service** → **Database** 선택
-4. 데이터베이스 타입 선택
-5. 필요한 정보 입력 (이름, 사용자, 비밀번호)
-6. **Create** 클릭
+1. 打开 **Dokploy 控制台**
+2. 选择 **项目（Project）**
+3. **Create Service** → **Database**
+4. 选择数据库类型
+5. 填写必要信息（名称/用户/密码）
+6. 点击 **Create**
 
-### API를 통한 생성
+### 通过 API 创建
 
 #### PostgreSQL
 
@@ -146,11 +146,11 @@ curl -X POST "http://$SERVER_IP:3000/api/redis.create" \
 
 ---
 
-## 연결 정보 확인
+## 查看连接信息
 
-### 내부 연결 (같은 Dokploy 내 앱)
+### 内部连接（同一 Dokploy 内应用）
 
-Docker 네트워크 내에서 서비스 이름으로 연결합니다:
+在 Docker 网络内通过服务名进行连接：
 
 ```bash
 # PostgreSQL
@@ -166,101 +166,101 @@ MONGODB_URI=mongodb://user:password@service-name:27017/dbname
 REDIS_URL=redis://service-name:6379
 ```
 
-### 외부 연결
+### 外部连接
 
-포트를 외부에 노출해야 합니다:
+需要把端口暴露到外网：
 
-1. **데이터베이스 서비스** 선택
-2. **Advanced** → **Ports** 설정
-3. 호스트 포트 매핑 (예: `5432:5432`)
+1. 选择 **数据库服务**
+2. **Advanced** → **Ports**
+3. 配置主机端口映射（例如 `5432:5432`）
 
 ```bash
-# 외부에서 연결
+# 从外部连接
 psql -h SERVER_IP -p 5432 -U admin -d mydb
 ```
 
-### 연결 문자열 확인
+### 查看连接字符串
 
 ```bash
-# SSH로 서버 접속 후 환경 변수 확인
+# SSH 登录服务器后查看环境变量
 ssh root@$SERVER_IP "docker inspect SERVICE_NAME | grep -A 20 'Env'"
 ```
 
 ---
 
-## 백업 및 복원
+## 备份与恢复
 
-### PostgreSQL 백업
+### PostgreSQL 备份
 
 ```bash
-# SSH로 서버 접속 후 실행
+# SSH 登录服务器后执行
 ssh root@$SERVER_IP
 
-# 컨테이너 ID 확인
+# 查看容器 ID
 docker ps | grep postgres
 
-# pg_dump로 백업
+# 用 pg_dump 备份
 docker exec CONTAINER_ID pg_dump -U admin mydb > backup.sql
 
-# 로컬로 다운로드
+# 下载到本地
 scp root@$SERVER_IP:~/backup.sql ./backup.sql
 ```
 
-### PostgreSQL 복원
+### PostgreSQL 恢复
 
 ```bash
-# 백업 파일 업로드
+# 上传备份文件
 scp ./backup.sql root@$SERVER_IP:~/backup.sql
 
-# 복원 실행
+# 执行恢复
 ssh root@$SERVER_IP "docker exec -i CONTAINER_ID psql -U admin mydb < ~/backup.sql"
 ```
 
-### MySQL 백업
+### MySQL 备份
 
 ```bash
-# mysqldump로 백업
+# 用 mysqldump 备份
 ssh root@$SERVER_IP "docker exec CONTAINER_ID mysqldump -u admin -pPASSWORD mydb > backup.sql"
 ```
 
-### MySQL 복원
+### MySQL 恢复
 
 ```bash
 ssh root@$SERVER_IP "docker exec -i CONTAINER_ID mysql -u admin -pPASSWORD mydb < ~/backup.sql"
 ```
 
-### MongoDB 백업
+### MongoDB 备份
 
 ```bash
-# mongodump로 백업
+# 用 mongodump 备份
 ssh root@$SERVER_IP "docker exec CONTAINER_ID mongodump --out /backup"
 
-# 로컬로 복사
+# 复制到本地
 ssh root@$SERVER_IP "docker cp CONTAINER_ID:/backup ./mongodb-backup"
 ```
 
-### Redis 백업
+### Redis 备份
 
 ```bash
-# RDB 스냅샷 생성
+# 生成 RDB 快照
 ssh root@$SERVER_IP "docker exec CONTAINER_ID redis-cli BGSAVE"
 
-# dump.rdb 파일 복사
+# 复制 dump.rdb 文件
 ssh root@$SERVER_IP "docker cp CONTAINER_ID:/data/dump.rdb ./redis-backup.rdb"
 ```
 
 ---
 
-## 모니터링
+## 监控
 
-### 컨테이너 리소스 확인
+### 查看容器资源
 
 ```bash
-# CPU/메모리 사용량
+# CPU/内存使用情况
 ssh root@$SERVER_IP "docker stats --no-stream | grep postgres"
 ```
 
-### 데이터베이스 상태 확인
+### 查看数据库状态
 
 #### PostgreSQL
 
@@ -274,47 +274,47 @@ ssh root@$SERVER_IP "docker exec CONTAINER_ID psql -U admin -c 'SELECT pg_databa
 ssh root@$SERVER_IP "docker exec CONTAINER_ID mysql -u admin -pPASSWORD -e 'SHOW STATUS;'"
 ```
 
-### 로그 확인
+### 查看日志
 
 ```bash
-# 데이터베이스 서비스 로그
+# 数据库服务日志
 ssh root@$SERVER_IP "docker service logs DB_SERVICE_NAME --tail 100"
 ```
 
 ---
 
-## 문제 해결
+## 故障排查
 
-### 연결 오류
+### 连接错误
 
-| 오류 | 원인 | 해결 |
+| 错误 | 原因 | 解决 |
 |------|------|------|
-| `Connection refused` | 포트 미개방 또는 서비스 중단 | 포트 설정 확인, 서비스 재시작 |
-| `Authentication failed` | 잘못된 자격 증명 | 사용자명/비밀번호 확인 |
-| `Database does not exist` | DB 미생성 | 데이터베이스 생성 |
+| `Connection refused` | 端口未开放或服务停止 | 检查端口配置并重启服务 |
+| `Authentication failed` | 凭证错误 | 检查用户名/密码 |
+| `Database does not exist` | 数据库未创建 | 创建数据库 |
 
-### 서비스 재시작
+### 重启服务
 
 ```bash
-# 데이터베이스 서비스 재시작
+# 重启数据库服务
 ssh root@$SERVER_IP "docker service update --force DB_SERVICE_NAME"
 ```
 
-### 디스크 공간 부족
+### 磁盘空间不足
 
 ```bash
-# 디스크 사용량 확인
+# 检查磁盘占用
 ssh root@$SERVER_IP "df -h"
 
-# 오래된 Docker 이미지 정리
+# 清理旧的 Docker 镜像
 ssh root@$SERVER_IP "docker image prune -a"
 ```
 
 ---
 
-## 환경 변수 설정 예시
+## 环境变量示例
 
-애플리케이션에서 데이터베이스 연결 시 사용하는 환경 변수:
+应用连接数据库时常用的环境变量：
 
 ```bash
 # PostgreSQL
@@ -332,18 +332,18 @@ REDIS_URL=redis://my-redis:6379
 
 ---
 
-## 체크리스트
+## 检查清单
 
-### 데이터베이스 생성
+### 创建数据库
 
-- [ ] 프로젝트 선택
-- [ ] 데이터베이스 타입 선택
-- [ ] 사용자명/비밀번호 설정
-- [ ] 생성 완료 확인
+- [ ] 选择项目
+- [ ] 选择数据库类型
+- [ ] 设置用户名/密码
+- [ ] 确认创建成功
 
-### 백업 설정
+### 配置备份
 
-- [ ] 백업 스크립트 작성
-- [ ] Cron 스케줄 설정
-- [ ] 백업 저장 위치 확인
-- [ ] 복원 테스트 완료
+- [ ] 编写备份脚本
+- [ ] 配置 Cron 计划
+- [ ] 确认备份保存位置
+- [ ] 完成一次恢复演练

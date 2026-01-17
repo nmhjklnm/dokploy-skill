@@ -1,120 +1,120 @@
-# traefik.me를 사용한 Dokploy 도메인 설정
+# 使用 traefik.me 配置 Dokploy 域名
 
-DNS 설정 없이 즉시 사용 가능한 와일드카드 도메인 서비스입니다.
+这是一个无需配置 DNS、开箱即用的“通配符域名”服务。
 
 ---
 
-## ⚠️ 중요 경고: SSL/HTTPS 지원 불가
+## ⚠️ 重要警告：不支持 SSL/HTTPS
 
-**traefik.me 도메인은 SSL 인증서 발급이 불가능합니다!**
+**traefik.me 域名无法签发 SSL 证书！**
 
-| 항목 | 상태 | 설명 |
+| 项目 | 状态 | 说明 |
 |------|------|------|
-| Let's Encrypt HTTP-01 | ❌ **불가** | 챌린지 실패 |
-| Let's Encrypt DNS-01 | ❌ **불가** | DNS 제어권 없음 |
-| traefik.me 와일드카드 인증서 | ❌ **중단됨** | 서비스 제공 중단, 기존 인증서 만료/폐지 |
-| 자체 서명 인증서 | ⚠️ 가능 | 브라우저 경고 발생 |
+| Let's Encrypt HTTP-01 | ❌ 不可用 | Challenge 失败 |
+| Let's Encrypt DNS-01 | ❌ 不可用 | 你无法控制 DNS（无法完成验证） |
+| traefik.me 通配符证书 | ❌ 已停止 | 服务停止，旧证书已过期/撤销 |
+| 自签证书 | ⚠️ 可用 | 浏览器会提示不安全 |
 
-### 왜 SSL이 안 되는가?
+### 为什么不能用 SSL？
 
-1. **Let's Encrypt HTTP-01 챌린지 실패**: traefik.me는 와일드카드 DNS 서비스로, Let's Encrypt가 도메인 소유권을 검증할 수 없습니다.
+1. **Let's Encrypt HTTP-01 会失败**：traefik.me 是“把 IP 嵌进域名”的公共服务，你无法证明域名所有权。
 
-2. **DNS-01 챌린지 불가**: traefik.me의 DNS 레코드를 사용자가 제어할 수 없어 DNS 챌린지가 불가능합니다.
+2. **DNS-01 也做不了**：你无法控制 traefik.me 的 DNS 记录。
 
-3. **기존 와일드카드 인증서 중단**: traefik.me 운영자(@pyrou)가 더 이상 와일드카드 SSL 인증서를 제공하지 않으며, 기존 인증서들은 만료/폐지되었습니다.
+3. **历史通配符证书已停止**：traefik.me 运营者不再提供通配符证书，旧证书已过期/撤销。
 
-### 반드시 HTTP만 사용하세요
+### 只能使用 HTTP
 
 ```
-✅ 올바른 사용: http://myapp.209.97.169.136.traefik.me
-❌ 잘못된 사용: https://myapp.209.97.169.136.traefik.me
+✅ 正确用法: http://myapp.<server_ip>.traefik.me
+❌ 错误用法: https://myapp.<server_ip>.traefik.me
 ```
 
-**HTTPS가 필요한 경우 반드시 실제 도메인을 구매하세요!**
+**如果你需要 HTTPS，请购买真实域名并配置证书。**
 
 ---
 
-## traefik.me란?
+## 什么是 traefik.me？
 
-traefik.me는 **마법 도메인** 서비스로, IP 주소를 도메인에 포함시키면 해당 IP로 자동 resolve됩니다.
+traefik.me 是一种“魔法域名”服务：把 IP 写进域名里，它就会自动解析到该 IP。
 
-| 도메인 예시 | Resolve 결과 |
+| 域名示例 | 解析结果 |
 |------------|-------------|
 | `10.0.0.1.traefik.me` | 10.0.0.1 |
 | `www.10.0.0.1.traefik.me` | 10.0.0.1 |
-| `myapp.209.97.169.136.traefik.me` | 209.97.169.136 |
-| `api.209-97-169-136.traefik.me` | 209.97.169.136 |
+| `myapp.<server_ip>.traefik.me` | <server_ip> |
+| `api.<server_ip_dash>.traefik.me` | <server_ip> |
 
-**장점:**
-- DNS 설정 불필요
-- 즉시 사용 가능
-- 개발/테스트 환경에 적합
-- 무료
+**优点：**
+- 不需要配置 DNS
+- 即刻可用
+- 适合开发/测试环境
+- 免费
 
 ---
 
-## Dokploy에서 traefik.me 도메인 설정
+## 在 Dokploy 中配置 traefik.me 域名
 
-### 1단계: 도메인 형식 결정
+### 第 1 步：确定域名格式
 
-Dokploy 서버 IP가 `209.97.169.136`인 경우:
+假设你的 Dokploy 服务器 IP 为 `<server_ip>`：
 
 ```
-# 점(.) 방식 - 권장
-myapp.209.97.169.136.traefik.me
+# 点号（.）方式 - 推荐
+myapp.<server_ip>.traefik.me
 
-# 대시(-) 방식
-myapp.209-97-169-136.traefik.me
+# 短横线（-）方式
+myapp.<server_ip_dash>.traefik.me
 ```
 
-### 2단계: Dokploy 대시보드에서 도메인 추가
+### 第 2 步：在 Dokploy 控制台添加域名
 
-1. **Dokploy 대시보드** 접속
-2. **프로젝트** → **애플리케이션** 선택
-3. **Domains** 탭 클릭
-4. **Add Domain** 버튼 클릭
-5. 다음 정보 입력:
+1. 打开 **Dokploy 控制台**
+2. 进入 **Project** → 选择 **Application**
+3. 打开 **Domains** 标签页
+4. 点击 **Add Domain**
+5. 填写以下信息：
 
-| 항목 | 값 | 설명 |
+| 项目 | 值 | 说明 |
 |------|-----|------|
-| **Host** | `myapp.209.97.169.136.traefik.me` | 앱 이름 + IP + traefik.me |
-| **HTTPS** | ❌ **반드시 비활성화** | ⚠️ SSL 인증서 발급 불가! |
-| **Certificate** | `none` | 인증서 없음 선택 |
-| **Port** | `80` 또는 앱 포트 | 애플리케이션 포트 |
-| **Path** | `/` | 기본값 |
+| **Host** | `myapp.<server_ip>.traefik.me` | 应用名 + IP + traefik.me |
+| **HTTPS** | ❌ 必须关闭 | ⚠️ 无法签发 SSL 证书 |
+| **Certificate** | `none` | 不使用证书 |
+| **Port** | `80` 或应用端口 | 应用端口 |
+| **Path** | `/` | 默认值 |
 
-> ⚠️ **경고**: HTTPS를 활성화하면 자체 서명 인증서(TRAEFIK DEFAULT CERT)가 사용되어 브라우저에서 보안 경고가 발생합니다. Let's Encrypt 인증서 발급은 절대 불가능합니다!
+> ⚠️ **警告**：如果开启 HTTPS，会使用自签证书（TRAEFIK DEFAULT CERT），浏览器会提示不安全；并且 **不可能** 通过 Let's Encrypt 申请证书。
 
-6. **Create** 버튼 클릭
+6. 点击 **Create**
 
-### 3단계: 접속 테스트
+### 第 3 步：访问测试
 
 ```bash
-# HTTP로 접속 테스트
-curl http://myapp.209.97.169.136.traefik.me
+# 用 HTTP 测试
+curl http://myapp.<server_ip>.traefik.me
 
-# 또는 브라우저에서 접속
-# http://myapp.209.97.169.136.traefik.me
+# 或在浏览器访问
+# http://myapp.<server_ip>.traefik.me
 ```
 
 ---
 
-## API를 통한 도메인 설정
+## 通过 API 配置域名
 
 ```bash
-# 환경 변수 설정
-DOKPLOY_SERVER_URL="http://209.97.169.136:3000"
+# 配置环境变量
+DOKPLOY_SERVER_URL="http://<server_ip>:3000"
 DOKPLOY_API_KEY="your-api-key"
 APPLICATION_ID="your-app-id"
 
-# traefik.me 도메인 추가
+# 添加 traefik.me 域名
 curl -X 'POST' \
   "${DOKPLOY_SERVER_URL}/api/domain.create" \
   -H 'Content-Type: application/json' \
   -H "x-api-key: ${DOKPLOY_API_KEY}" \
   -d '{
     "applicationId": "'${APPLICATION_ID}'",
-    "host": "myapp.209.97.169.136.traefik.me",
+    "host": "myapp.<server_ip>.traefik.me",
     "https": false,
     "port": 80,
     "path": "/",
@@ -124,86 +124,86 @@ curl -X 'POST' \
 
 ---
 
-## 여러 앱에 도메인 설정 예시
+## 多个应用的域名示例
 
-Dokploy 서버 IP: `209.97.169.136`
+Dokploy 服务器 IP：`<server_ip>`
 
-| 애플리케이션 | traefik.me 도메인 |
+| 应用 | traefik.me 域名 |
 |-------------|------------------|
-| 웹 앱 | `web.209.97.169.136.traefik.me` |
-| API 서버 | `api.209.97.169.136.traefik.me` |
-| 어드민 패널 | `admin.209.97.169.136.traefik.me` |
-| 개발 환경 | `dev.209.97.169.136.traefik.me` |
-| 스테이징 | `staging.209.97.169.136.traefik.me` |
+| Web | `web.<server_ip>.traefik.me` |
+| API | `api.<server_ip>.traefik.me` |
+| Admin | `admin.<server_ip>.traefik.me` |
+| Dev | `dev.<server_ip>.traefik.me` |
+| Staging | `staging.<server_ip>.traefik.me` |
 
 ---
 
-## 주의사항
+## 注意事项
 
-### ❌ HTTPS/SSL 절대 불가
+### ❌ HTTPS/SSL 绝对不可用
 
-**traefik.me는 HTTP만 지원합니다. SSL 인증서 발급이 절대 불가능합니다!**
+**traefik.me 只支持 HTTP，无法签发 SSL 证书。**
 
-- ❌ Let's Encrypt 인증서 발급 불가 (HTTP-01, DNS-01 모두 실패)
-- ❌ traefik.me 제공 와일드카드 인증서 중단됨 (만료/폐지)
-- ❌ Dokploy에서 HTTPS 활성화하면 자체 서명 인증서만 사용됨 (브라우저 경고)
+- ❌ 无法签发 Let's Encrypt 证书（HTTP-01、DNS-01 都会失败）
+- ❌ traefik.me 提供的通配符证书已停止（过期/撤销）
+- ❌ 在 Dokploy 开启 HTTPS 只能使用自签证书（浏览器会警告）
 
-**SSL이 필요한 경우 대안:**
-- 실제 도메인 구매 후 Let's Encrypt 사용 (권장)
-- Cloudflare 도메인 + DNS-01 챌린지로 와일드카드 인증서 발급
-- sslip.io 또는 nip.io 사용 (개별 HTTP-01 챌린지 가능)
+**如果你需要 SSL，可选方案：**
+- 购买真实域名后使用 Let's Encrypt（推荐）
+- Cloudflare 域名 + DNS-01 验证申请通配符证书
+- 使用 sslip.io 或 nip.io（可进行单独的 HTTP-01 验证）
 
-### 개발/테스트 용도로만 사용
+### 仅用于开发/测试
 
-- ⚠️ **프로덕션 환경에서는 절대 사용 금지**
-- ⚠️ 민감한 데이터 전송 시 반드시 실제 도메인 + HTTPS 사용
-- ⚠️ 로그인, 결제 등 보안이 필요한 기능은 HTTPS 필수
+- ⚠️ **生产环境禁止使用**
+- ⚠️ 传输敏感数据请使用真实域名 + HTTPS
+- ⚠️ 登录/支付等必须使用 HTTPS
 
-### DNS Resolve 확인
+### 验证 DNS 解析
 
 ```bash
-# 도메인이 올바르게 resolve 되는지 확인
-dig myapp.209.97.169.136.traefik.me +short
-# 출력: 209.97.169.136
+# 检查解析是否正确
+dig myapp.<server_ip>.traefik.me +short
+# 输出: <server_ip>
 
-# 또는 nslookup 사용
-nslookup myapp.209.97.169.136.traefik.me
+# 或使用 nslookup
+nslookup myapp.<server_ip>.traefik.me
 ```
 
 ---
 
-## 문제 해결
+## 故障排查
 
-### 접속 안 됨
+### 无法访问
 
-1. **포트 확인**: 애플리케이션이 올바른 포트에서 실행 중인지 확인
-2. **방화벽 확인**: 80 포트가 열려 있는지 확인
-3. **Traefik 상태 확인**:
+1. **端口**：确认应用在正确端口运行
+2. **防火墙**：确认 80 端口已放行
+3. **Traefik 状态**：
    ```bash
-   ssh root@209.97.169.136 "docker ps | grep traefik"
+   ssh root@<server_ip> "docker ps | grep traefik"
    ```
 
 ### 502 Bad Gateway
 
-- 애플리케이션이 실행 중인지 확인
-- 애플리케이션이 `0.0.0.0`에서 수신 대기하는지 확인
-- 컨테이너 로그 확인:
+- 确认应用正在运行
+- 确认应用监听在 `0.0.0.0`
+- 查看容器日志：
   ```bash
-  ssh root@209.97.169.136 "docker service logs <service-name> --tail 50"
+  ssh root@<server_ip> "docker service logs <service-name> --tail 50"
   ```
 
 ---
 
-## 요약
+## 总结
 
-| 단계 | 설명 |
+| 步骤 | 说明 |
 |------|------|
-| 1 | 도메인 형식 결정: `앱이름.서버IP.traefik.me` |
-| 2 | Dokploy 대시보드 → Domains → Add Domain |
-| 3 | HTTPS 비활성화, 포트 설정 |
-| 4 | 저장 후 HTTP로 접속 테스트 |
+| 1 | 确定域名格式：`应用名.<server_ip>.traefik.me` |
+| 2 | Dokploy 控制台 → Domains → Add Domain |
+| 3 | 关闭 HTTPS，配置端口 |
+| 4 | 保存后用 HTTP 访问测试 |
 
-**예시:**
-- 서버 IP: `209.97.169.136`
-- 앱 이름: `myapp`
-- 도메인: `http://myapp.209.97.169.136.traefik.me`
+**示例：**
+- 服务器 IP：`<server_ip>`
+- 应用名：`myapp`
+- 域名：`http://myapp.<server_ip>.traefik.me`

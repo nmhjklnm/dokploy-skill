@@ -1,69 +1,69 @@
-# Dokploy 문제해결 가이드
+# Dokploy 故障排查指南
 
-## 목차
+## 目录
 
-1. [센터 프로젝트 디버깅 스크립트](#센터-프로젝트-디버깅-스크립트)
-2. [도메인/접속 문제](#도메인접속-문제)
-3. [마운트/볼륨 문제](#마운트볼륨-문제)
-4. [Docker Compose 문제](#docker-compose-문제)
-5. [Dokploy UI 접근 불가](#dokploy-ui-접근-불가)
-6. [기타 문제](#기타-문제)
+1. [示例项目：调试脚本](#示例项目调试脚本)
+2. [域名/访问问题](#域名访问问题)
+3. [挂载/卷问题](#挂载卷问题)
+4. [Docker Compose 问题](#docker-compose-问题)
+5. [Dokploy UI 无法访问](#dokploy-ui-无法访问)
+6. [其它问题](#其它问题)
 
 ---
 
-## 센터 프로젝트 디버깅 스크립트
+## 示例项目：调试脚本
 
-센터 프로젝트에는 배포 문제 해결을 위한 전용 스크립트가 있습니다.
+示例项目里提供了一些用于排查部署问题的脚本。
 
-### 배포 에러 확인
+### 查看部署错误
 
 ```bash
-# 최근 실패한 배포 자동 확인
+# 自动检查最近失败的部署
 ./.claude/skills/center-skill/scripts/deploy-error-check.sh auto
 
-# 특정 배포 ID로 에러 확인
+# 通过指定部署 ID 查看错误
 ./.claude/skills/center-skill/scripts/deploy-error-check.sh <deploymentId>
 ```
 
-**출력 정보:**
-- 배포 ID, 상태, 생성일, 제목
-- 로그 경로 (SSH로 서버 접속하여 확인)
-- 오류 로그 내용 (ERROR, WARNING 하이라이트)
-- 문제 해결 팁
+**输出内容：**
+- 部署 ID、状态、创建时间、标题
+- 日志路径（需要 SSH 到服务器查看）
+- 错误日志内容（会高亮 ERROR/WARNING）
+- 排查建议
 
-### 실시간 배포 모니터링
+### 实时监控部署
 
 ```bash
 ./.claude/skills/center-skill/scripts/deploy-watch.sh
 ```
 
-**모니터링 항목:**
-- 배포 상태 (running → done/error)
-- 새로운 배포 감지
-- 상태 변경 알림
-- 최근 5개 배포 이력
+**监控内容：**
+- 部署状态（running → done/error）
+- 检测到新的部署
+- 状态变更提示
+- 最近 5 次部署记录
 
-### 배포 상태 조회
+### 查看部署状态
 
 ```bash
 ./.claude/skills/center-skill/scripts/deploy-monitor.sh
 ```
 
-**조회 정보:**
-- 최신 배포 상세 정보 (상태, 생성일, 제목, 배포 ID)
-- 최근 10개 배포 목록
+**输出信息：**
+- 最新一次部署的详细信息（状态、创建时间、标题、部署 ID）
+- 最近 10 次部署列表
 
 ---
 
-## 도메인/접속 문제
+## 域名/访问问题
 
-### 🔧 Traefik 로그 설정 및 디버깅
+### 🔧 Traefik 日志配置与排查
 
-도메인 접속 문제가 발생하면 먼저 Traefik 로그를 활성화하여 원인을 파악합니다.
+遇到域名无法访问的问题，建议先开启 Traefik 日志定位原因。
 
-**1. Traefik 설정 파일에 로그 설정 추가**
+**1. 在 Traefik 配置里开启日志**
 
-Dokploy UI → Settings → Traefik → traefik.yml 파일에 아래 설정을 추가합니다:
+在 Dokploy UI → Settings → Traefik → traefik.yml 中添加下面配置：
 
 ```yaml
 log:
@@ -78,105 +78,105 @@ accessLog:
       defaultMode: drop
 ```
 
-**2. SSH로 서버 접속하여 로그 확인**
+**2. SSH 到服务器查看日志**
 
 ```bash
-# 서버 접속 (config.sh의 ROOT_SSH_CONNECTION 사용)
-ssh root@서버IP
+# 登录服务器（使用 config.sh 的 ROOT_SSH_CONNECTION）
+ssh root@服务器IP
 
-# Traefik 접근 로그 실시간 확인
+# 实时查看 Traefik 访问日志
 tail -f /etc/dokploy/traefik/dynamic/access.log
 
-# Traefik 서비스 로그 확인
+# 查看 Traefik 服务日志
 docker logs dokploy-traefik --tail 100 -f
 
-# Traefik 컨테이너 상태 확인
+# 查看 Traefik 容器状态
 docker ps | grep traefik
 ```
 
-**3. 문제 해결 후 Docker 재시작**
+**3. 处理完成后重启相关服务**
 
 ```bash
-# Traefik 재시작
+# 重启 Traefik
 docker restart dokploy-traefik
 
-# 전체 Dokploy 서비스 재시작 (필요 시)
+# 重启 Dokploy 全部服务（如需要）
 docker service update --force dokploy
 ```
 
-**4. 로그 분석 시 확인 사항**
+**4. 看日志时重点关注**
 
-| 로그 항목 | 확인 내용 |
+| 日志字段 | 含义 |
 |----------|----------|
-| `OriginStatus` | 백엔드 서버 응답 코드 (502면 앱 문제) |
-| `RequestHost` | 요청된 도메인명 확인 |
-| `RouterName` | 라우팅 규칙 매칭 여부 |
-| `ServiceName` | 연결된 서비스 확인 |
+| `OriginStatus` | 后端响应码（502 通常是应用侧问题） |
+| `RequestHost` | 请求的域名 |
+| `RouterName` | 路由规则是否匹配 |
+| `ServiceName` | 实际转发到的服务 |
 
 ---
 
-### 애플리케이션 도메인이 작동하지 않음
+### 应用域名不生效
 
-**확인 사항:**
+**检查项：**
 
-1. **포트 매핑 확인**
+1. **检查端口映射**
    - Next.js: 3000
    - Laravel: 8000
    - Django: 8000
 
-2. **Advanced → Ports 기능 비활성화** (권장)
+2. **建议关闭 Advanced → Ports**
 
-3. **Let's Encrypt 인증서 생성 전 도메인이 서버 IP를 가리키는지 확인**
+3. **申请 Let's Encrypt 之前先确认域名解析到服务器 IP**
 
-4. **앱이 `0.0.0.0`에서 수신 대기하도록 설정**
+4. **确保应用监听在 `0.0.0.0`**
 
 ```javascript
-// Vite 설정 예시
+// Vite 配置示例
 export default defineConfig({
   preview: {
     port: 3000,
-    host: true,  // 모든 네트워크 인터페이스에서 수신
+    host: true,  // 监听所有网卡
   }
 });
 ```
 
-### Bad Gateway (502) 오류
+### Bad Gateway（502）错误
 
-**주요 원인:**
+**常见原因：**
 
-1. **포트 불일치** - 도메인 설정의 Container Port와 앱의 실제 포트 확인
-2. **127.0.0.1에서만 수신 대기** - `0.0.0.0`으로 변경 필요
+1. **端口不一致** - 检查域名配置的 Container Port 与应用实际端口
+2. **只监听在 127.0.0.1** - 需要改为 `0.0.0.0`
 
 ```javascript
-// Express.js 예시
+// Express.js 示例
 app.listen(3000, '0.0.0.0', () => {
   console.log('Server running');
 });
 ```
 
-### 템플릿/Compose에서 404 오류
+### Template/Compose 场景下出现 404
 
-**원인:**
-- **Applications**: Traefik 파일 시스템 사용 (도메인 변경 시 자동 적용)
-- **Templates/Compose**: Traefik 라벨 사용 (**도메인 변경 후 재배포 필요**)
+**原因：**
+- **Applications**: 使用 Traefik 文件系统配置（域名变更自动生效）
+- **Templates/Compose**: 使用 Traefik 标签（**域名变更后需要重新部署**）
 
-**해결:** 도메인 수정 후 항상 서비스를 재배포하세요.
+**处理方式：**修改域名后记得重新部署服务。
 
 ---
 
-## 마운트/볼륨 문제
+## 挂载/卷问题
 
-### 마운트로 인한 애플리케이션 실행 실패
+### 因挂载导致应用无法启动
 
-Docker Swarm은 유효하지 않은 마운트가 있으면 배포 성공 후에도 실행하지 않습니다.
+在 Docker Swarm 中，如果挂载配置无效，可能会出现“部署成功但不运行”的情况。
 
-**해결:**
-1. 마운트 설정 검증
-2. Swarm 섹션에서 실제 오류 메시지 확인
+**处理：**
+1. 校验挂载配置
+2. 在 Swarm 区域查看实际报错信息
 
-### Docker Compose 볼륨 마운트 규칙
+### Docker Compose 卷挂载规则
 
-파일 마운트는 자동으로 `files` 폴더에 저장됩니다:
+文件挂载会自动落到 `files` 目录：
 
 ```
 /application-name
@@ -184,76 +184,76 @@ Docker Swarm은 유효하지 않은 마운트가 있으면 배포 성공 후에�
   /files
 ```
 
-**올바른 형식:**
+**正确写法：**
 ```yaml
 volumes:
   - "../files/my-database:/var/lib/mysql"
   - "../files/my-configs:/etc/my-app/config"
 ```
 
-**잘못된 형식:**
+**错误写法：**
 ```yaml
 volumes:
-  - "/folder:/path/in/container"  # 절대 경로 사용 금지
+  - "/folder:/path/in/container"  # 禁止使用绝对路径
 ```
 
-### 리포지토리 파일 마운트 문제
+### 仓库文件挂载问题
 
-**문제:** AutoDeploy 사용 시 `git clone`이 각 배포마다 실행되어 리포지토리가 초기화됩니다.
+**问题：**开启 AutoDeploy 后，每次部署都会执行 `git clone`，导致仓库内容被重置。
 
-**해결:** 파일을 Dokploy의 File Mount로 이동하고 `../files/` 경로로 참조하세요.
+**解决：**把需要保留的文件移到 Dokploy 的 File Mount，并使用 `../files/` 路径引用。
 
 ---
 
-## Docker Compose 문제
+## Docker Compose 问题
 
-### 도메인이 작동하지 않음
+### 域名不生效
 
-**해결:** 포트를 노출할 필요 없이 실행 포트만 지정하세요:
+**解决：**通常不需要暴露主机端口，只需要声明容器端口：
 
 ```yaml
 services:
   app:
     image: dokploy/dokploy:latest
     ports:
-      - 3000      # 올바른 방식 (호스트 포트 없이)
+      - 3000      # 正确写法（不带主机端口）
       - 80
 ```
 
-### 다른 워커 노드에서 로그/모니터링 미작동
+### 应用跑在其它 worker 节点时，UI 看不到日志/监控
 
-배포된 애플리케이션이 다른 워커 노드에서 실행되면 UI에서 로그와 모니터링에 접근할 수 없습니다.
+当应用被调度到其它 worker 节点上运行时，UI 可能无法访问日志和监控数据。
 
-**원인:** 같은 노드에 있어야만 데이터에 접근 가능
+**原因：**相关数据/容器不在同一节点时，UI 无法直接访问
 
 ---
 
-## Dokploy UI 접근 불가
+## Dokploy UI 无法访问
 
-### 진단 단계
+### 排查步骤
 
-**1. 디스크 공간 확인**
+**1. 检查磁盘空间**
 
-공간 부족 시 데이터베이스가 복구 모드로 진입합니다.
+磁盘不足可能导致数据库进入恢复模式。
 
 ```bash
-# 불필요한 Docker 리소스 정리
+# 清理不必要的 Docker 资源
 docker system prune -a
 docker image prune -a
 ```
 
-**2. 컨테이너 상태 확인**
+**2. 检查容器状态**
 
 ```bash
 docker ps
-# 4개 필수 컨테이너 확인:
+# 检查 4 个核心容器：
 # - dokploy
 # - dokploy-postgres
 # - dokploy-redis
 # - dokploy-traefik
 ```
 
-**3. 로그 검토**
+**3. 查看日志**
 
 ```bash
 docker service logs dokploy
@@ -262,16 +262,16 @@ docker service logs dokploy-redis
 docker logs dokploy-traefik
 ```
 
-**4. 데이터베이스 연결 오류 시 재시작**
+**4. 数据库连接异常时重启**
 
 ```bash
 docker service scale dokploy=0
 docker service scale dokploy=1
 ```
 
-**5. Traefik 설정 오류**
+**5. Traefik 配置错误**
 
-잘못된 YAML 구조 확인 및 수정 후 재시작:
+确认并修复 YAML 结构错误后重启：
 
 ```bash
 docker restart dokploy-traefik
@@ -279,35 +279,35 @@ docker restart dokploy-traefik
 
 ---
 
-## 기타 문제
+## 其它问题
 
-### Docker Swarm 초기화 실패
+### Docker Swarm 初始化失败
 
-**오류:** `must specify a listening address...`
+**报错：**`must specify a listening address...`
 
-**해결:**
+**解决：**
 ```bash
 curl -sSL https://dokploy.com/install.sh | ADVERTISE_ADDR=your-ip sh
 ```
 
-### 원격 서버 배포 시 로그 미로딩
+### 远程服务器部署时日志加载不出来
 
-**가능한 원인:**
-1. 서버 성능 부족 (동시 요청 처리 불가, SSL 오류 발생)
-2. 디스크 공간 부족
+**可能原因：**
+1. 服务器性能不足（并发处理不住，可能触发 SSL 错误）
+2. 磁盘空间不足
 
-### Traefik 네트워크 종료 오류
+### Traefik 网络断开报错
 
-재시작 시 네트워크 연결 종료 에러는 **정상 동작**입니다. 무시해도 됩니다.
+重启时出现网络连接关闭的报错通常是**正常现象**，可以忽略。
 
 ---
 
-## 핵심 체크리스트
+## 核心检查清单
 
-| 증상 | 확인 사항 |
+| 现象 | 检查项 |
 |------|----------|
-| 도메인 접속 불가 | 포트, 수신 주소 (0.0.0.0), DNS 설정 |
-| 502 Bad Gateway | 포트 일치, 앱 실행 상태 |
-| 404 Not Found (Compose) | 도메인 변경 후 재배포 |
-| 마운트 후 실행 안됨 | 마운트 경로 유효성, Swarm 로그 |
-| UI 접근 불가 | 디스크 공간, 4개 컨테이너 상태 |
+| 域名无法访问 | 端口、监听地址（0.0.0.0）、DNS 配置 |
+| 502 Bad Gateway | 端口一致性、应用是否正常运行 |
+| 404 Not Found（Compose） | 修改域名后需要重新部署 |
+| 挂载后不运行 | 挂载路径有效性、Swarm 日志 |
+| UI 无法访问 | 磁盘空间、4 个核心容器状态 |

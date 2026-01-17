@@ -1,27 +1,27 @@
 #!/bin/bash
-# config.sh - Dokploy 배포 스크립트 공통 설정
+# config.sh - Dokploy 部署脚本通用配置
 #
-# 이 파일은 모든 배포 스크립트에서 공유하는 설정 값을 정의합니다.
-# 다른 스크립트에서 source 하여 사용합니다.
+# 这个文件定义所有部署脚本共享的配置项。
+# 其它脚本通过 source 引入使用。
 #
-# 사용 방법:
+# 用法:
 #   SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 #   source "$SCRIPT_DIR/config.sh"
 
 # ==========================================
-# Dokploy 서버 설정
+# Dokploy 服务器设置
 # ==========================================
 
-# ⚠️ 보안 주의: 아래 두 값은 파일에 저장하지 않습니다!
-# 스크립트 실행 시 파라미터로 전달받습니다.
+# ⚠️ 安全提醒：下面两个值不要写进文件！
+# 运行脚本时通过参数传入。
 #
 # --ssh-connection=root@1.2.3.4
 # --dokploy-server-url=http://1.2.3.4:3000
 #
-# 예시:
+# 示例:
 #   ./scripts/traefik-setting.sh --ssh-connection=root@1.2.3.4 --dokploy-server-url=http://1.2.3.4:3000
 
-# 파라미터 파싱 함수 (각 스크립트에서 호출)
+# 参数解析函数（供各脚本调用）
 parse_server_params() {
   for arg in "$@"; do
     case $arg in
@@ -34,45 +34,49 @@ parse_server_params() {
     esac
   done
 
-  # 필수 파라미터 검증
+  # Backward-compatible alias used by docs/scripts.
+  # Prefer DOKPLOY_SERVER_URL.
+  DOKPLOY_URL="${DOKPLOY_SERVER_URL:-}"
+
+  # 必填参数校验
   if [ -z "$ROOT_SSH_CONNECTION" ]; then
-    echo -e "${RED}오류: --ssh-connection 파라미터가 필요합니다${NC}"
-    echo "사용법: $0 --ssh-connection=root@IP [--dokploy-server-url=http://IP:3000]"
+    echo -e "${RED}错误：需要提供 --ssh-connection 参数${NC}"
+    echo "用法：$0 --ssh-connection=root@IP [--dokploy-server-url=http://IP:3000]"
     exit 1
   fi
 }
 
 
-# Dokploy 애플리케이션 ID
-# 옵션: 필요한 경우에 사용자로 부터 입력 받도록 수정
+# Dokploy 应用 ID
+# 可选：需要时可以改成从用户输入获取
 DOKPLOY_APP_ID=""
 
-# Dokploy API 키
-# 옵션: 필요한 경우에 사용자로 부터 입력 받도록 수정
-# 예: xxxxyyyzzzz...
+# Dokploy API Key
+# 可选：需要时可以改成从用户输入获取
+# 例如：xxxxyyyzzzz...
 DOKPLOY_API_KEY=""
 
 
 # ==========================================
-# 데이터베이스 설정
+# 数据库设置
 # ==========================================
 
-# PostgreSQL 접속 정보
-# 옵션: 필요한 경우에 사용자로 부터 입력 받도록 수정
-# PosgreSQL 설정에 나와 있음
+# PostgreSQL 连接信息
+# 可选：需要时可以改成从用户输入获取
+# 可从 PostgreSQL 配置中获取
 DB_URL="postgresql://${DB_USER}:${DB_PASSWORD}@${DB_HOST}:${DB_PORT}/${DB_NAME}"
 
 # ==========================================
-# SSH 설정
+# SSH 设置
 # ==========================================
 
 
 # ==========================================
-# 사이트 설정
+# 站点设置
 # ==========================================
 
 # ==========================================
-# 터미널 색상 정의
+# 终端颜色
 # ==========================================
 
 RED='\033[0;31m'
@@ -82,10 +86,10 @@ BLUE='\033[0;34m'
 NC='\033[0m' # No Color
 
 # ==========================================
-# 공통 함수
+# 通用函数
 # ==========================================
 
-# 배포 상태에 따른 이모지 반환
+# 根据部署状态返回图标
 get_status_emoji() {
   case "$1" in
     "running") echo "🔵" ;;
@@ -97,7 +101,7 @@ get_status_emoji() {
   esac
 }
 
-# 배포 상태에 따른 색상 반환
+# 根据部署状态返回颜色
 get_status_color() {
   case "$1" in
     "running") echo "$BLUE" ;;
@@ -108,23 +112,31 @@ get_status_color() {
   esac
 }
 
-# Dokploy API 호출 함수
+# Dokploy API 调用
 dokploy_api() {
   local endpoint="$1"
+  if [ -z "${DOKPLOY_URL:-}" ]; then
+    echo -e "${RED}错误：需要提供 --dokploy-server-url 参数${NC}" 1>&2
+    exit 1
+  fi
+  if [ -z "${DOKPLOY_API_KEY:-}" ]; then
+    echo -e "${RED}错误：需要提供 DOKPLOY_API_KEY${NC}" 1>&2
+    exit 1
+  fi
   curl -s "$DOKPLOY_URL$endpoint" -H "x-api-key: $DOKPLOY_API_KEY"
 }
 
-# 배포 목록 가져오기
+# 获取部署列表
 get_deployments() {
   dokploy_api "/api/deployment.all?applicationId=$DOKPLOY_APP_ID"
 }
 
-# 최신 배포 정보 가져오기
+# 获取最新部署信息
 get_latest_deployment() {
   get_deployments | jq -r '.[0]'
 }
 
-# 최신 배포 상태 가져오기
+# 获取最新部署状态
 get_latest_status() {
   get_deployments | jq -r '.[0].status'
 }

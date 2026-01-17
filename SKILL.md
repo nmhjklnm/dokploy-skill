@@ -1,204 +1,209 @@
 ---
 name: dokploy-skill
 description: |
-  Dokploy 셀프호스팅 PaaS 플랫폼의 전체 관리 스킬. SSH 및 API를 통한 서버 관리,
-  애플리케이션 배포, Docker Compose/Swarm 관리, 데이터베이스(PostgreSQL, MySQL, MongoDB, Redis) 관리,
-  Traefik 리버스 프록시 설정, SSL 인증서(Let's Encrypt, Cloudflare Origin CA), 도메인 설정,
-  볼륨 백업/복원, 컨테이너 모니터링, 서버 문제 해결 및 디버깅을 지원합니다.
+  Dokploy（自建 PaaS 平台）的管理技能：通过 SSH/API 管理服务器、部署应用，
+  管理 Docker Compose/Swarm，管理数据库（PostgreSQL/MySQL/MongoDB/Redis），
+  管理 Traefik 反向代理、SSL 证书（Let's Encrypt/Cloudflare Origin CA）与域名，
+  支持卷备份/恢复、容器监控、服务器排障与调试。
 
-  이 스킬 사용 시점:
-  (1) "Dokploy", "dokploy" 언급 시
-  (2) 애플리케이션 배포/재배포 요청
-  (3) Docker Compose 또는 Swarm 관련 작업
-  (4) 도메인 설정, SSL 인증서, HTTPS 설정
-  (5) Traefik 설정 확인/수정, 502 에러, 도메인 접속 문제
-  (6) 데이터베이스 생성, 백업, 복원
-  (7) 볼륨 백업/복원, S3 연동
-  (8) 컨테이너 로그 확인, 서버 상태 점검
-  (9) 서버 유지보수, Dokploy 업데이트
-  (10) 빌드 타입 선택 (Nixpacks, Dockerfile, Buildpack)
+  触发使用本技能的场景：
+  (1) 提到 "Dokploy" / "dokploy"
+  (2) 要求部署/重部署应用
+  (3) Docker Compose 或 Swarm 相关操作
+  (4) 域名、SSL 证书、HTTPS 配置
+  (5) Traefik 配置检查/修改、502 错误、域名访问问题
+  (6) 创建数据库、备份、恢复
+  (7) 卷备份/恢复、S3 对接
+  (8) 查看容器日志、检查服务器状态
+  (9) 服务器维护、Dokploy 更新
+  (10) 选择构建类型（Nixpacks/Dockerfile/Buildpack）
 ---
 
-# Dokploy 서버 관리 스킬
+# Dokploy 服务器管理技能
 
-Dokploy는 셀프호스팅 PaaS(Platform as a Service) 도구로, Docker 기반 애플리케이션 배포를 간편하게 관리합니다.
+Dokploy 是一个自建 PaaS（Platform as a Service）工具，可以基于 Docker 更方便地管理应用部署。
 
-## 센터 프로젝트 Dokploy 설정 정보
+## 来源说明
 
-> **참고**: 아래 정보는 센터 프로젝트의 실제 Dokploy 설정입니다. 설정 파일 위치: `.claude/skills/center-skill/scripts/config.sh`
+本仓库基于上游仓库进行整理与中文化：
 
-| 항목 | 값 |
+https://github.com/thruthesky/dokploy-skill
+
+## 示例项目：Dokploy 配置（模板）
+
+> **模板**：这一节需要按你的环境填写。下面的值只是示例，不要保存/硬编码。
+
+| 项目 | 值 |
 |------|-----|
-| **Dokploy 서버 URL** | `http://209.97.169.136:3000` |
-| **프로덕션 사이트** | `https://sonub.com` |
-| **SSH 접속** | `root@sonub.com` |
-| **애플리케이션 ID** | `DYmNZmKYtRG0RdNrsGcfn` |
-| **PostgreSQL 호스트** | `209.97.169.136:5433` |
-| **데이터베이스 이름** | `center` |
+| **Dokploy 服务器 URL** | `http://<server_ip>:3000` 或 `https://<dokploy_domain>` |
+| **SSH 登录** | `root@<server_ip>` 或 `root@<dokploy_domain>` |
+| **应用 ID** | `<app_id>` |
+| **PostgreSQL 主机** | `<server_ip>:<port>` |
+| **数据库名** | `<db_name>` |
 
-### 배포 모니터링 스크립트
+### 部署监控脚本
 
 ```bash
-# 배포 상태 실시간 모니터링
+# 实时监控部署状态
 ./.claude/skills/center-skill/scripts/deploy-watch.sh
 
-# 배포 상태 및 이력 조회
+# 查看部署状态与历史
 ./.claude/skills/center-skill/scripts/deploy-monitor.sh
 
-# 배포 실패 시 에러 로그 확인
+# 部署失败时查看错误日志
 ./.claude/skills/center-skill/scripts/deploy-error-check.sh auto
 ```
 
 ---
 
-## 일반 Dokploy 서버 접속 정보
+## 通用 Dokploy 服务器连接信息
 
-새로운 Dokploy 서버 작업 시, **반드시** 사용자에게 아래 정보를 요청합니다:
+在接入一台新的 Dokploy 服务器之前，**必须**先向用户确认以下信息：
 
-| 변수 | 설명 | 예시 |
+| 变量 | 说明 | 示例 |
 |------|------|------|
-| `DOKPLOY_SERVER_IP` | Dokploy 서버 IP | `1.2.3.4` |
-| `ROOT_SSH_CONNECTION` | Root SSH 접속 주소 | `root@1.2.3.4` |
-| `DOKPLOY_API_KEY` | Dokploy API 키 | Settings → Profile → API/CLI에서 생성 |
+| `DOKPLOY_SERVER_IP` | Dokploy 服务器 IP | `1.2.3.4` |
+| `ROOT_SSH_CONNECTION` | Root SSH 登录地址 | `root@1.2.3.4` |
+| `DOKPLOY_API_KEY` | Dokploy API Key | Settings → Profile → API/CLI 里生成 |
 
-**보안 원칙**: 접속 정보는 메모리에만 보관하고, 파일에 저장하지 않습니다.
+**安全原则**：连接信息只保存在会话/内存中，不写入文件。
 
-### 사용자에게 요청할 질문
+### 需要向用户确认的问题
 
 ```
-Dokploy 서버 작업을 진행하기 전에 다음 정보가 필요합니다:
+在进行 Dokploy 服务器操作前，需要以下信息：
 
-1. Dokploy 서버 IP 주소 (예: 1.2.3.4)
-2. Root SSH 접속 주소 (예: root@1.2.3.4)
-3. Dokploy API 키 (Settings → Profile → API/CLI에서 생성)
+1. Dokploy 服务器 IP（例如：1.2.3.4）
+2. Root SSH 登录地址（例如：root@1.2.3.4）
+3. Dokploy API Key（在 Settings → Profile → API/CLI 生成）
 
-※ SSH 키 인증이 설정되어 있어야 합니다 (ssh-copy-id 완료)
+※ 必须已配置 SSH Key 登录（例如已完成 ssh-copy-id）
 ```
 
 ---
 
-## 참조 문서
+## 参考文档
 
-작업 유형에 따라 해당 문서를 참조합니다:
+按不同任务类型参考对应文档：
 
-| 작업 | 문서 | 주요 내용 |
+| 任务 | 文档 | 主要内容 |
 |------|------|----------|
-| **API를 통한 원격 관리** | [api.md](references/api.md) | Dokploy REST API, 인증, 배포 자동화 |
-| **애플리케이션 관리/설정** | [applications.md](references/applications.md) | 환경변수, 모니터링, 리소스 관리, Swarm 설정 |
-| **빌드 타입 선택** | [build-types.md](references/build-types.md) | Nixpacks, Dockerfile, Buildpack 비교 |
-| **Cloudflare 도메인/SSL** | [cloudflare.md](references/cloudflare.md) | Cloudflare DNS, Origin CA, 프록시 설정 |
-| **traefik.me 무료 도메인** | [traefik-me-domain.md](references/traefik-me-domain.md) | 테스트용 무료 도메인 (HTTP only) |
-| **볼륨 백업/복원** | [volume-backups.md](references/volume-backups.md) | S3 연동, Named Volume 백업/복원 |
-| **데이터베이스 관리** | [database.md](references/database.md) | PostgreSQL, MySQL, MongoDB, Redis 관리 |
-| **Docker Compose 관리** | [docker-compose.md](references/docker-compose.md) | 멀티 컨테이너 설정, 볼륨 마운트 규칙 |
-| **문제 해결/디버깅** | [debugging.md](references/debugging.md) | 502 에러, 도메인 접속 문제, Traefik 로그 |
-| **서버 유지보수/업데이트** | [maintenance.md](references/maintenance.md) | Dokploy 업데이트, 디스크 관리, 백업 |
+| **通过 API 远程管理** | [api.md](references/api.md) | Dokploy REST API、认证、部署自动化 |
+| **应用管理/配置** | [applications.md](references/applications.md) | 环境变量、监控、资源管理、Swarm 配置 |
+| **构建类型选择** | [build-types.md](references/build-types.md) | Nixpacks、Dockerfile、Buildpack 对比 |
+| **Cloudflare 域名/SSL** | [cloudflare.md](references/cloudflare.md) | Cloudflare DNS、Origin CA、代理设置 |
+| **traefik.me 免费域名** | [traefik-me-domain.md](references/traefik-me-domain.md) | 测试用免费域名（仅 HTTP） |
+| **卷备份/恢复** | [volume-backups.md](references/volume-backups.md) | S3 对接、Named Volume 备份/恢复 |
+| **数据库管理** | [database.md](references/database.md) | PostgreSQL/MySQL/MongoDB/Redis 管理 |
+| **Docker Compose 管理** | [docker-compose.md](references/docker-compose.md) | 多容器配置、卷挂载规则 |
+| **问题排查/调试** | [debugging.md](references/debugging.md) | 502 错误、域名访问问题、Traefik 日志 |
+| **服务器维护/更新** | [maintenance.md](references/maintenance.md) | Dokploy 更新、磁盘管理、备份 |
 
 ---
 
-## 빠른 참조
+## 快速参考
 
-### 필수 포트 설정
+### 常用端口
 
-| 프레임워크 | 기본 포트 |
+| 框架 | 默认端口 |
 |------------|----------|
 | Next.js / Node.js | 3000 |
 | Laravel / PHP | 8000 |
 | Django / Python | 8000 |
-| NGINX (정적) | 80 |
+| NGINX（静态站点） | 80 |
 
-### 컨테이너 수신 주소
+### 容器监听地址
 
 ```bash
-# 올바른 설정 (모든 인터페이스에서 수신)
+# 正确写法（监听所有网卡）
 0.0.0.0:3000
 
-# 잘못된 설정 (외부 접근 불가)
+# 错误写法（外部无法访问）
 127.0.0.1:3000
 ```
 
-### Docker Compose 볼륨 마운트
+### Docker Compose 卷挂载
 
 ```yaml
-# 올바른 형식 (상대 경로)
+# 正确写法（相对路径）
 volumes:
   - "../files/my-data:/var/lib/data"
 
-# 잘못된 형식 (절대 경로 사용 금지)
+# 错误写法（不建议使用绝对路径）
 volumes:
   - "/folder:/path/in/container"
 ```
 
 ---
 
-## SSH 기반 작업 예시
+## 基于 SSH 的操作示例
 
-### 서버 상태 확인
+### 查看服务器状态
 
 ```bash
-# Docker 컨테이너 상태 확인
+# 查看 Docker 容器状态
 ssh root@$SERVER_IP "docker ps"
 
-# Dokploy 필수 컨테이너 확인 (4개: dokploy, postgres, redis, traefik)
+# 查看 Dokploy 必要容器（4 个：dokploy/postgres/redis/traefik）
 ssh root@$SERVER_IP "docker ps | grep -E 'dokploy|postgres|redis|traefik'"
 
-# 디스크 사용량 확인
+# 查看磁盘使用
 ssh root@$SERVER_IP "df -h"
 ```
 
-### 도메인 접속 문제 진단
+### 排查域名访问问题
 
 ```bash
-# DNS 확인
+# DNS 检查
 dig +short example.com
 
-# HTTP 응답 확인
+# 查看 HTTP 响应
 curl -sI https://example.com | head -10
 
-# Traefik 설정에서 도메인 검색
+# 在 Traefik 配置里搜索域名
 ssh root@$SERVER_IP "grep -r 'example.com' /etc/dokploy/traefik/dynamic/*.yml"
 
-# SSL 인증서 확인
+# 查看 SSL 证书信息
 echo | openssl s_client -connect example.com:443 -servername example.com 2>/dev/null | openssl x509 -noout -dates
 ```
 
-### 컨테이너 로그 확인
+### 查看容器日志
 
 ```bash
-# Traefik 로그
+# Traefik 日志
 ssh root@$SERVER_IP "docker logs dokploy-traefik --tail 100"
 
-# 특정 서비스 로그
+# 指定服务日志
 ssh root@$SERVER_IP "docker service logs <service-name> --tail 100"
 ```
 
-### Docker 재시작
+### 重启 Docker / 服务
 
 ```bash
-# Traefik만 재시작
+# 只重启 Traefik
 ssh root@$SERVER_IP "docker restart dokploy-traefik"
 
-# Dokploy 전체 재시작
+# 触发 Dokploy 服务滚动重启
 ssh root@$SERVER_IP "docker service update --force dokploy"
 ```
 
 ---
 
-## API 기반 작업 예시
+## 基于 API 的操作示例
 
-### 프로젝트/애플리케이션 조회
+### 查询项目/应用
 
 ```bash
-# 모든 프로젝트 조회
+# 查询所有项目
 curl -X GET "http://$SERVER_IP:3000/api/project.all" \
   -H "x-api-key: $API_KEY"
 
-# 특정 애플리케이션 조회
+# 查询指定应用
 curl -X GET "http://$SERVER_IP:3000/api/application.one?applicationId=$APP_ID" \
   -H "x-api-key: $API_KEY"
 ```
 
-### 애플리케이션 재배포
+### 重新部署应用
 
 ```bash
 curl -X POST "http://$SERVER_IP:3000/api/application.redeploy" \
@@ -207,70 +212,70 @@ curl -X POST "http://$SERVER_IP:3000/api/application.redeploy" \
   -d "{\"applicationId\": \"$APP_ID\"}"
 ```
 
-상세한 API 사용법은 [api.md](references/api.md) 참조.
+更完整的 API 用法见 [api.md](references/api.md)。
 
 ---
 
-## 문제 해결 순서
+## 排障顺序
 
-1. **포트 확인**: 앱이 올바른 포트에서 실행 중인지
-2. **수신 주소 확인**: `0.0.0.0`에서 수신 대기하는지
-3. **DNS 확인**: 도메인이 서버 IP를 가리키는지
-4. **컨테이너 로그 확인**: `docker service logs <service-name>`
-5. **Traefik 설정 확인**: `/etc/dokploy/traefik/dynamic/*.yml`
-6. **API로 배포 상태 확인**: `deployment.all` 엔드포인트
+1. **端口**：应用是否在正确端口运行
+2. **监听地址**：是否监听在 `0.0.0.0`
+3. **DNS**：域名是否解析到服务器 IP
+4. **日志**：`docker service logs <service-name>`
+5. **Traefik 配置**：`/etc/dokploy/traefik/dynamic/*.yml`
+6. **API 查看部署状态**：`deployment.all` 端点
 
-상세한 문제 해결 가이드는 [debugging.md](references/debugging.md) 참조.
-
----
-
-## 주요 작업 워크플로우
-
-### 새 애플리케이션 배포
-
-1. 프로젝트 생성 (UI 또는 API)
-2. 애플리케이션 생성 및 Git 소스 연결
-3. 빌드 타입 선택 ([build-types.md](references/build-types.md) 참조)
-4. 환경 변수 설정
-5. 도메인 설정 및 SSL 인증서 발급
-6. 배포 실행
-
-### 도메인 설정
-
-1. DNS 레코드 설정 (A 레코드 → 서버 IP)
-2. Dokploy에서 도메인 추가
-3. HTTPS 활성화 및 인증서 타입 선택
-4. 접속 테스트
-
-Cloudflare 사용 시 [cloudflare.md](references/cloudflare.md), 테스트용 도메인은 [traefik-me-domain.md](references/traefik-me-domain.md) 참조.
-
-### 볼륨 백업 설정
-
-1. S3 호환 스토리지 연결
-2. 명명 볼륨(Named Volume) 사용 확인
-3. 백업 스케줄 설정 (Cron 형식)
-4. 테스트 백업 실행
-
-상세 가이드는 [volume-backups.md](references/volume-backups.md) 참조.
+更完整的排障流程见 [debugging.md](references/debugging.md)。
 
 ---
 
-## 센터 프로젝트 Docker 설정
+## 常见工作流程
 
-### Dockerfile 구성 (`etc/docker/Dockerfile`)
+### 部署新应用
+
+1. 创建项目（UI 或 API）
+2. 创建应用并关联 Git 源码
+3. 选择构建类型（见 [build-types.md](references/build-types.md)）
+4. 配置环境变量
+5. 配置域名并申请 SSL 证书
+6. 执行部署
+
+### 配置域名
+
+1. 配置 DNS 记录（A 记录 → 服务器 IP）
+2. 在 Dokploy 中添加域名
+3. 开启 HTTPS 并选择证书类型
+4. 访问测试
+
+使用 Cloudflare 见 [cloudflare.md](references/cloudflare.md)，测试域名见 [traefik-me-domain.md](references/traefik-me-domain.md)。
+
+### 配置卷备份
+
+1. 连接 S3 兼容存储
+2. 确认使用 Named Volume
+3. 设置备份计划（Cron）
+4. 执行一次测试备份
+
+详细说明见 [volume-backups.md](references/volume-backups.md)。
+
+---
+
+## 示例项目：Docker 配置
+
+### Dockerfile 结构（`etc/docker/Dockerfile`）
 
 ```dockerfile
 FROM php:8.4-fpm
 
-# 설치 패키지:
+# 安装的软件包:
 # - nginx, libpq-dev (PostgreSQL)
-# - libpng-dev, libjpeg-dev, libwebp-dev, libfreetype6-dev (GD 이미지 처리)
-# - APCu (PHP 공유 메모리 캐시)
+# - libpng-dev, libjpeg-dev, libwebp-dev, libfreetype6-dev (GD 图像处理)
+# - APCu (PHP 共享内存缓存)
 
-# PHP 확장:
+# PHP 扩展:
 # - pdo, pdo_pgsql (PostgreSQL PDO)
-# - gd (이미지 썸네일 생성)
-# - apcu (캐시)
+# - gd (生成图片缩略图)
+# - apcu (缓存)
 
 WORKDIR /www
 COPY . /www
@@ -278,14 +283,14 @@ EXPOSE 80
 CMD php-fpm -D && nginx -g "daemon off;"
 ```
 
-**주요 특징:**
-- PHP 8.4 + FPM + Nginx 단일 컨테이너
-- PostgreSQL PDO 드라이버
-- GD 라이브러리 (썸네일 생성)
-- APCu 캐시
-- 업로드 디렉토리: `/uploads` (777 권한)
+**主要特点：**
+- PHP 8.4 + FPM + Nginx 单容器
+- PostgreSQL PDO 驱动
+- GD 库（生成缩略图）
+- APCu 缓存
+- 上传目录：`/uploads`（权限 777）
 
-### docker-compose.yml (로컬 개발 전용)
+### docker-compose.yml（仅用于本地开发）
 
 ```yaml
 services:
@@ -296,39 +301,39 @@ services:
     ports:
       - "8080:80"
     volumes:
-      - .:/www          # 소스 코드 실시간 반영
-      - ./uploads:/uploads  # 업로드 파일 영구 저장
+      - .:/www          # 源码实时映射
+      - ./uploads:/uploads  # 上传文件持久化保存
 ```
 
-**중요:** Dokploy 배포 시에는 docker-compose.yml을 사용하지 않습니다. Dockerfile만 사용하여 소스 코드가 COPY됩니다.
+**重要：**用 Dokploy 部署时不会使用 docker-compose.yml，而是只使用 Dockerfile 通过 COPY 把源码打进镜像。
 
-### Nginx 설정 (`etc/nginx/conf.d/center.conf`)
+### Nginx 配置（`etc/nginx/conf.d/center.conf`）
 
-| 설정 | 값 | 설명 |
+| 配置项 | 值 | 说明 |
 |------|-----|------|
-| **client_max_body_size** | 50M | 최대 업로드 크기 |
-| **정적 파일 캐시** | 365일 | `/uploads/*` 경로 |
-| **PHP 실행 방지** | 403 | uploads 폴더 내 PHP 차단 |
-| **라우팅** | `layout.php` | 모든 요청을 Front Controller로 |
+| **client_max_body_size** | 50M | 最大上传大小 |
+| **静态文件缓存** | 365 天 | `/uploads/*` 路径 |
+| **禁止执行 PHP** | 403 | 禁止 uploads 目录下的 PHP |
+| **路由** | `layout.php` | 所有请求走 Front Controller |
 
-### 배포 워크플로우
+### 部署工作流
 
 ```bash
-# 1. 테스트 실행 (Deploy + Browser 테스트)
+# 1. 执行测试（Deploy + Browser 测试）
 ./deploy.sh
 
-# 2. 빌드 날짜 업데이트
+# 2. 更新构建日期
 npm run patch:build-date
 
-# 3. 커밋 및 푸시
+# 3. 提交并推送
 git add .
-git commit -m "커밋 메시지"
+git commit -m "提交信息"
 git push
 
-# 4. 배포 모니터링
+# 4. 监控部署
 ./.claude/skills/center-skill/scripts/deploy-watch.sh
 ```
 
-**deploy.sh 테스트 항목:**
-- `tests/Deploy/**/*Test.php` - 배포 환경 테스트
-- `tests/Browser/**/*Test.php` - 브라우저 테스트
+**deploy.sh 测试项：**
+- `tests/Deploy/**/*Test.php` - 部署环境测试
+- `tests/Browser/**/*Test.php` - 浏览器测试
